@@ -1,0 +1,249 @@
+import { useEffect, useState } from "react";
+import axios from "axios";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, Loader2, Phone, Shield } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useToast } from "@/hooks/use-toast";
+import { appAuthInput, appAuthOtpInput } from "@/lib/app-shell";
+import { clearStoredSessionIfWrongPortal } from "@/lib/authSession";
+import { AuthPortalShell } from "@/components/auth/AuthPortalShell";
+
+const PhoneVerification = () => {
+  const [fullName, setFullName] = useState("");
+  const [step, setStep] = useState<"phone" | "otp">("phone");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [otp, setOtp] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    clearStoredSessionIfWrongPortal("customer");
+  }, []);
+
+  const handlePhoneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim()) {
+      toast({
+        title: "Name required",
+        description: "Please enter your full name.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (phoneNumber.length < 10) {
+      toast({
+        title: "Invalid phone number",
+        description: "Please enter a valid mobile number.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const base = "http://localhost:5000";
+      const payload = { fullName: fullName.trim(), phoneNumber, role: "Customer" };
+      const res = await axios.post(`${base}/api/customer/signup`, payload, {
+        headers: { "Content-Type": "application/json" },
+      });
+      if (res?.data?.token) {
+        localStorage.setItem("token", res.data.token);
+        axios.defaults.headers.common["Authorization"] = `Bearer ${res.data.token}`;
+      }
+      setStep("otp");
+      toast({
+        title: "Code sent",
+        description: `We texted a code to ${phoneNumber}.`,
+      });
+    } catch (err: any) {
+      const resp = err?.response?.data;
+      toast({
+        title: "Sign-up failed",
+        description: resp?.error || err?.message || "Try a different number.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otp.length !== 6) {
+      toast({
+        title: "Invalid code",
+        description: "Enter the 6-digit code from your SMS.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const base = "http://localhost:5000";
+      await axios.post(
+        `${base}/api/verify/phone/verify`,
+        { phoneNumber, role: "Customer", phoneVerificationOTP: otp },
+        { headers: { "Content-Type": "application/json" } }
+      );
+
+      const signinRes = await axios.post(
+        `${base}/api/customer/signin`,
+        { phoneNumber, role: "Customer" },
+        { headers: { "Content-Type": "application/json" } }
+      );
+      if (signinRes?.data?.token) {
+        localStorage.setItem("token", signinRes.data.token);
+        axios.defaults.headers.common["Authorization"] = `Bearer ${signinRes.data.token}`;
+      }
+
+      toast({
+        title: "Welcome to SkyMove",
+        description: "Your number is verified. Taking you to your dashboard…",
+      });
+      navigate("/dashboard");
+    } catch (err: any) {
+      const resp = err?.response?.data;
+      toast({
+        title: "Verification failed",
+        description: resp?.error || err?.message || "Code may be wrong or expired.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const backBar = (
+    <Button
+      variant="ghost"
+      className="-ml-2 w-fit gap-2 text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+      onClick={() => (step === "otp" ? setStep("phone") : navigate("/"))}
+    >
+      <ArrowLeft className="h-4 w-4" />
+      Back
+    </Button>
+  );
+
+  return (
+    <AuthPortalShell
+      portal="customer"
+      icon={step === "phone" ? Phone : Shield}
+      title={step === "phone" ? "Create account" : "Enter verification code"}
+      description={
+        step === "phone"
+          ? "Add your name and mobile. We will send a one-time code to verify your number."
+          : `Code sent to ${phoneNumber}. Enter all six digits below.`
+      }
+      stepIndex={step === "phone" ? 0 : 1}
+      stepCount={2}
+      topBar={backBar}
+    >
+      {step === "phone" ? (
+        <form onSubmit={handlePhoneSubmit} className="space-y-4">
+          <div className="space-y-2 text-left">
+            <Label htmlFor="signup-name" className="text-slate-700">
+              Full name
+            </Label>
+            <Input
+              id="signup-name"
+              type="text"
+              autoComplete="name"
+              placeholder="As on your ID"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className={appAuthInput}
+              required
+            />
+          </div>
+          <div className="space-y-2 text-left">
+            <Label htmlFor="signup-phone" className="text-slate-700">
+              Mobile number
+            </Label>
+            <Input
+              id="signup-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="e.g. 0300 1234567"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              className={appAuthInput}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            className="mt-2 h-11 w-full text-base font-semibold shadow-md shadow-primary/20"
+            disabled={loading}
+            variant="hero"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Sending code…
+              </>
+            ) : (
+              "Send verification code"
+            )}
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handleOtpSubmit} className="space-y-5">
+          <div className="space-y-2 text-left">
+            <Label htmlFor="signup-otp" className="text-slate-700">
+              One-time code
+            </Label>
+            <Input
+              id="signup-otp"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="• • • • • •"
+              value={otp}
+              onChange={(e) =>
+                setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              className={appAuthOtpInput}
+              maxLength={6}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            className="h-11 w-full text-base font-semibold shadow-md shadow-primary/20"
+            disabled={loading}
+            variant="hero"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Verifying…
+              </>
+            ) : (
+              "Verify & continue"
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full text-slate-600 hover:text-slate-900"
+            onClick={() =>
+              toast({
+                title: "Resend",
+                description: `Check your SMS for the latest code sent to ${phoneNumber}.`,
+              })
+            }
+          >
+            Didn&apos;t receive a code?
+          </Button>
+        </form>
+      )}
+    </AuthPortalShell>
+  );
+};
+
+export default PhoneVerification;
