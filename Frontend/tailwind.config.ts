@@ -101,13 +101,18 @@ export default {
         'slide-in': {
           '0%': { transform: 'translateY(100px)', opacity: '0' },
           '100%': { transform: 'translateY(0px)', opacity: '1' }
+        },
+        'logo-shine': {
+          '0%': { transform: 'translateX(-160%) skewX(-18deg)' },
+          '100%': { transform: 'translateX(320%) skewX(-18deg)' }
         }
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'float': 'float 3s ease-in-out infinite',
-        'slide-in': 'slide-in 0.6s ease-out'
+        'slide-in': 'slide-in 0.6s ease-out',
+        'logo-shine': 'logo-shine 2.1s ease-in-out infinite'
       }
     }
   },

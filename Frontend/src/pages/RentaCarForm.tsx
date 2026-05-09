@@ -15,7 +15,6 @@ import {
   Star,
   Shield,
   CheckCircle,
-  Loader2,
   Navigation,
   Clock,
   AlertCircle,
@@ -24,7 +23,9 @@ import { Button } from "@/components/ui/button"
 import axios, { AxiosError } from "axios"
 import { toast } from "@/components/ui/use-toast"
 import { BookingTemplateControls } from "@/components/BookingTemplateControls"
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 import { defaultServiceAvailability, fetchServiceAvailability } from "@/lib/serviceAvailability"
+import { isVehicleTypeEnabledForBooking } from "@/lib/vehicleTypeAvailability"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
@@ -195,9 +196,11 @@ const RentACarForm = () => {
         
         if (response.data) {
           const baseRate = response.data.baseRatePerHour || 500
-          const multipliers = response.data.vehicleMultipliers
-          
-          const vehicles: VehicleType[] = Object.entries(multipliers).map(([key, mult]: [string, unknown]) => {
+          const multipliers = response.data.vehicleMultipliers || {}
+          const vtConfig = response.data.vehicleTypes
+          const vehicles: VehicleType[] = Object.entries(multipliers)
+            .filter(([key]) => isVehicleTypeEnabledForBooking(key, vtConfig))
+            .map(([key, mult]: [string, unknown]) => {
             const multiplier = typeof mult === 'number' ? mult : 1
             const hourlyRate = Math.round(baseRate * multiplier)
             
@@ -218,10 +221,12 @@ const RentACarForm = () => {
           })
           
           setVehicleTypes(vehicles)
-          
-          if (vehicles.length > 0 && !formData.vehicleType) {
-            handleInputChange("vehicleType", vehicles[0].value)
-          }
+          setFormData((prev) => {
+            if (vehicles.length === 0) return prev
+            const ok = vehicles.some((v) => v.value === prev.vehicleType)
+            if (ok) return prev
+            return { ...prev, vehicleType: vehicles[0].value }
+          })
         }
       } catch (err) {
         console.warn("⚠️ Using fallback vehicle types")
@@ -773,7 +778,9 @@ const RentACarForm = () => {
                   autoFocus
                 />
                 {isSearching && (
-                  <Loader2 className="absolute right-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400 animate-spin" />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 transform">
+                    <SkyMoveLogoMark variant="micro" />
+                  </span>
                 )}
               </div>
               
@@ -959,10 +966,13 @@ const RentACarForm = () => {
                 pickupLocation: formData.pickupLocation,
                 dropoffLocation: formData.returnLocation,
                 vehicleType: formData.vehicleType,
+                note: formData.noteForDriver,
                 suggestedLabel:
                   formData.pickupLocation && formData.returnLocation
                     ? `${formData.pickupLocation.slice(0, 28)} → ${formData.returnLocation.slice(0, 28)}`
-                    : "Rent a car",
+                    : formData.pickupLocation
+                      ? formData.pickupLocation.slice(0, 44)
+                      : "Rent a car",
               })}
               onApply={(t) => {
                 const pickup = (t.pickupLocation || "").trim()
@@ -978,6 +988,7 @@ const RentACarForm = () => {
                       : null,
                   returnCoordinates:
                     ret && ret === prev.returnLocation ? prev.returnCoordinates : null,
+                  ...(t.note !== undefined ? { noteForDriver: String(t.note ?? "").trim() } : {}),
                 }))
               }}
             />
@@ -1082,7 +1093,7 @@ const RentACarForm = () => {
               </h3>
               {isLoadingVehicles ? (
                 <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-[#f97015]" />
+                  <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading vehicles…" />
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1166,7 +1177,7 @@ const RentACarForm = () => {
                   <div>
                     {isLoadingEstimate ? (
                       <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#f97015]" />
+                        <SkyMoveLogoMark variant="micro" />
                         <span className="text-sm text-gray-600">Calculating...</span>
                       </div>
                     ) : (
@@ -1202,7 +1213,7 @@ const RentACarForm = () => {
             >
               {isSubmitting ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" />
                   Processing...
                 </span>
               ) : (

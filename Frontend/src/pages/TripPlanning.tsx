@@ -9,7 +9,6 @@ import {
   Users,
   DollarSign,
   ArrowLeft,
-  Loader2,
   AlertCircle,
   CheckCircle,
   Clock,
@@ -42,6 +41,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog"
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 
 // const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:5000"
 const BACKEND_URL = "http://localhost:5000"
@@ -612,8 +612,7 @@ const TripPlanning = () => {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="h-12 w-12 animate-spin text-[#f97015] mx-auto mb-4" />
-          <p className="text-gray-600 font-medium">Loading trips...</p>
+          <SkyMoveLogoLoader variant="full" message="Loading trips…" />
         </div>
       </div>
     )
@@ -985,7 +984,7 @@ const TripPlanning = () => {
                     >
                       {isBooking ? (
                         <span className="flex items-center justify-center gap-2">
-                          <Loader2 className="h-5 w-5 animate-spin" />
+                          <SkyMoveLogoMark variant="micro" />
                           Processing...
                         </span>
                       ) : (

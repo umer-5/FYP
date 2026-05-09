@@ -138,7 +138,8 @@ import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle, XCircle, Loader2, Edit, X, MapPin, Calendar, AlertCircle } from 'lucide-react';
+import { CheckCircle, XCircle, Edit, X, MapPin, Calendar, AlertCircle } from 'lucide-react';
+import { SkyMoveLogoLoader } from '@/components/SkyMoveLogoLoader';
 import {
   Dialog,
   DialogContent,
@@ -312,10 +313,10 @@ export default function ConfirmBooking() {
         </CardHeader>
         <CardContent>
           {loading && (
-            <div className="flex flex-col items-center gap-4">
-              <Loader2 className="h-12 w-12 animate-spin text-[#f97015]" aria-hidden />
-              <p className="text-gray-600">Please wait while we confirm your booking...</p>
-            </div>
+            <SkyMoveLogoLoader
+              variant="full"
+              message="Please wait while we confirm your booking…"
+            />
           )}
 
           {!loading && confirmed && booking && (

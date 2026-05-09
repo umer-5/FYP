@@ -1,19 +1,29 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
 import axios from 'axios';
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
-import { Upload, FileText, CreditCard, User, Camera, CheckCircle } from "lucide-react"
+import { Upload, FileText, CreditCard, User, Camera, CheckCircle, AlertTriangle } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { appCardSurface, appPageBackground } from "@/lib/app-shell"
+import {
+  getDriverPictureRejectionReason,
+  shouldHideProfileUploadWhenApproved,
+} from "@/lib/driverPictureCompliance"
+
+const API_BASE = (import.meta as any).env?.VITE_API_BASE || "http://localhost:5000"
 
 const DriverDashboard = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const reuploadDocument = location.state?.reuploadDocument || null
+  const reuploadProfilePicture = Boolean((location.state as any)?.reuploadProfilePicture)
+  const profilePictureRejectionReasonNav =
+    ((location.state as any)?.profilePictureRejectionReason as string) || ""
+
   const [profilePic, setProfilePic] = useState(null)
   const [cnicPic, setCnicPic] = useState(null)
   const [licensePic, setLicensePic] = useState(null)
@@ -33,6 +43,43 @@ const DriverDashboard = () => {
     document: false,
     insurance: false,
   })
+  const [profileFromApi, setProfileFromApi] = useState<Record<string, unknown> | null>(null)
+  const [profileFetchDone, setProfileFetchDone] = useState(false)
+
+  useEffect(() => {
+    const token = localStorage.getItem("token")
+    if (!token) {
+      setProfileFetchDone(true)
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await axios.get(`${API_BASE}/api/driver/profile`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!cancelled) setProfileFromApi(res?.data ?? null)
+      } catch {
+        if (!cancelled) setProfileFromApi(null)
+      } finally {
+        if (!cancelled) setProfileFetchDone(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const rejectionFromApi = getDriverPictureRejectionReason(profileFromApi?.picture)
+  const showProfileRejectionBanner =
+    Boolean(rejectionFromApi) &&
+    !reuploadDocument &&
+    !reuploadProfilePicture
+
+  const showProfileUploadSlot =
+    reuploadProfilePicture ||
+    (!reuploadDocument &&
+      (!profileFetchDone || !shouldHideProfileUploadWhenApproved(profileFromApi?.picture)))
 
   const formatCNIC = (value) => {
     const cleaned = value.replace(/\D/g, "")
@@ -88,9 +135,52 @@ const DriverDashboard = () => {
     <div className={`${appPageBackground} flex items-center justify-center px-4 py-12`}>
       <Card className={`w-full max-w-lg ${appCardSurface}`}>
         <CardHeader>
-          <CardTitle className="text-primary text-2xl">Driver Dashboard</CardTitle>
+          <CardTitle className="text-primary text-2xl">
+            {reuploadProfilePicture
+              ? "Re-upload profile picture"
+              : reuploadDocument
+                ? "Replace document"
+                : "Driver Dashboard"}
+          </CardTitle>
+          {reuploadProfilePicture ? (
+            <p className="text-sm text-muted-foreground font-normal pt-1">
+              Upload a new profile photo. It will be sent for admin review again.
+            </p>
+          ) : reuploadDocument ? (
+            <p className="text-sm text-muted-foreground font-normal pt-1">
+              Upload only the document shown below. Profile photo can be viewed under Driver → Settings.
+            </p>
+          ) : null}
         </CardHeader>
         <CardContent className="space-y-6">
+          {reuploadProfilePicture && (profilePictureRejectionReasonNav || rejectionFromApi) ? (
+            <div className="flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />
+              <div>
+                <p className="font-semibold text-red-950">Your profile photo was rejected</p>
+                <p className="mt-1 text-red-800">
+                  {profilePictureRejectionReasonNav || rejectionFromApi}
+                </p>
+                <p className="mt-2 text-red-900/90">Please upload a new picture below.</p>
+              </div>
+            </div>
+          ) : null}
+
+          {showProfileRejectionBanner ? (
+            <div className="flex gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />
+              <div>
+                <p className="font-semibold text-red-950">Profile photo rejected</p>
+                <p className="mt-1 text-red-800">{rejectionFromApi}</p>
+                <p className="mt-2 text-red-900/90">
+                  Upload a new profile picture below, or open{" "}
+                  <span className="font-medium">Documents</span> in the driver app for the full summary.
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {showProfileUploadSlot && (
           <div className="flex flex-col items-center gap-4">
             <div
               className={`relative group cursor-pointer transition-all duration-300 ${
@@ -126,10 +216,15 @@ const DriverDashboard = () => {
               onChange={(e) => handleFileChange(e, setProfilePic)}
               className="hidden"
             />
-            <span className="text-muted-foreground text-sm font-medium">Drop profile picture or click to upload</span>
+            <span className="text-muted-foreground text-sm font-medium">
+              {reuploadProfilePicture
+                ? "Drop a new profile picture or click to upload"
+                : "Drop profile picture or click to upload"}
+            </span>
           </div>
+          )}
 
-          {matchesReupload('profile') && (
+          {!reuploadProfilePicture && (!reuploadDocument || matchesReupload("cnic")) && (
           <div className="space-y-2">
             <label className="text-sm font-medium text-foreground flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
@@ -147,7 +242,7 @@ const DriverDashboard = () => {
           </div>
           )}
 
-          {matchesReupload('cnic') && (
+          {!reuploadProfilePicture && matchesReupload('cnic') && (
           <div className="space-y-2">
             <label className="text-sm font-medium text-foreground flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary" />
@@ -205,8 +300,8 @@ const DriverDashboard = () => {
             </div>
           </div>
           )}
-
-          {matchesReupload('license') && (
+          
+          {!reuploadProfilePicture && matchesReupload('license') && (
           <div className="space-y-2">
             <label className="text-sm font-medium text-foreground flex items-center gap-2">
               <FileText className="h-4 w-4 text-primary" />
@@ -265,7 +360,7 @@ const DriverDashboard = () => {
           </div>
           )}
           
-          {matchesReupload('insurance') && (
+          {!reuploadProfilePicture && matchesReupload('insurance') && (
           <div className="space-y-2">
             <label className="text-sm font-medium text-foreground flex items-center gap-2">
               <FileText className="h-4 w-4 text-primary" />
@@ -382,14 +477,28 @@ const DriverDashboard = () => {
             // Submit all files and expiry dates
             setSubmitting(true);
             try {
-              // const base = (import.meta as any).env?.VITE_API_BASE || window.location.origin || '';
-              const base = "http://localhost:5000";
+              const base = API_BASE;
               const token = localStorage.getItem('token');
               const headers: any = {};
               if (token) headers['Authorization'] = `Bearer ${token}`;
 
-              // Upload profile picture first (optional)
-              if (profilePic && typeof profilePic !== 'string') {
+              if (reuploadProfilePicture) {
+                if (!profilePic || typeof profilePic === "string") {
+                  alert("Please choose a new profile picture to upload")
+                  setSubmitting(false)
+                  return
+                }
+                const formPic = new FormData()
+                formPic.append("profilePicture", profilePic)
+                await axios.post(`${base}/api/compliance/profile-picture`, formPic, {
+                  headers: { ...headers, "Content-Type": "multipart/form-data" },
+                })
+                setShowSuccessModal(true)
+                return
+              }
+
+              // Profile picture only on full application — not when re-uploading a single compliance document
+              if (!reuploadDocument && profilePic && typeof profilePic !== 'string') {
                 const formPic = new FormData();
                 formPic.append('profilePicture', profilePic);
                 await axios.post(`${base}/api/compliance/profile-picture`, formPic, { headers: { ...headers, 'Content-Type': 'multipart/form-data' } });
@@ -397,15 +506,19 @@ const DriverDashboard = () => {
 
               // If reupload mode, only validate the specific file; otherwise validate all required
               if (reuploadDocument) {
-                const rawType = (reuploadDocument.raw?.type || "").toString().toLowerCase()
-                if (rawType.includes('id') || rawType.includes('cnic') || (reuploadDocument.name || '').toString().toLowerCase().includes('cnic')) {
-                  if (!cnicPic) { alert('Please upload the CNIC document'); setSubmitting(false); return }
-                } else if (rawType.includes('license')) {
+                const rawType = (reuploadDocument.raw?.type || reuploadDocument.type || "").toString().toLowerCase()
+                const name = (reuploadDocument.name || "").toString().toLowerCase()
+                const blob = `${rawType} ${name}`
+                if (blob.includes("license")) {
                   if (!licensePic) { alert('Please upload the license document'); setSubmitting(false); return }
-                } else if (rawType.includes('insurance')) {
+                } else if (blob.includes("insurance")) {
                   if (!insurancePic) { alert('Please upload the insurance document'); setSubmitting(false); return }
-                } else if (rawType.includes('registration') || (reuploadDocument.name || '').toString().toLowerCase().includes('vehicle')) {
-                  // Application Document block is commented out, ensure it's handled if re-enabled
+                } else if (blob.includes("id_card") || blob.includes("cnic")) {
+                  if (!cnicPic) { alert('Please upload the CNIC document'); setSubmitting(false); return }
+                } else if (!licensePic && !insurancePic && !cnicPic) {
+                  alert('Please select a file to upload')
+                  setSubmitting(false)
+                  return
                 }
               } else {
                 // Validate presence of required files
@@ -456,7 +569,13 @@ const DriverDashboard = () => {
               setSubmitting(false);
             }
           }} disabled={submitting}>
-            {submitting ? 'Submitting...' : (reuploadDocument ? 'Upload Document' : 'Submit Application')}
+            {submitting
+              ? "Submitting..."
+              : reuploadProfilePicture
+                ? "Upload profile picture"
+                : reuploadDocument
+                  ? "Upload Document"
+                  : "Submit Application"}
           </Button>
         </CardContent>
       </Card>
@@ -473,15 +592,20 @@ const DriverDashboard = () => {
                 <div className="text-center space-y-2">
                   <h2 className="text-2xl font-bold text-green-600">Success!</h2>
                   <p className="text-gray-600 text-sm">
-                    Application submission successful, you will hear from us in few business days
+                    {reuploadProfilePicture
+                      ? "Your new profile photo was submitted. It will be reviewed by an admin shortly."
+                      : "Application submission successful, you will hear from us in few business days"}
                   </p>
                 </div>
                 <Button
                   className="w-full mt-6 bg-green-600 hover:bg-green-700"
                   onClick={() => {
                     setShowSuccessModal(false)
-                    if (reuploadDocument) navigate('/driver-view', { state: { activeSidebarTab: 'Documents' } })
-                    else navigate('/')
+                    if (reuploadDocument || reuploadProfilePicture) {
+                      navigate("/driver-view", { state: { activeSidebarTab: "Documents" } })
+                    } else {
+                      navigate("/")
+                    }
                   }}
                 >
                   OK

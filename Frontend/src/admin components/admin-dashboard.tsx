@@ -36,12 +36,12 @@ import {
   Eye,
   UserPlus,
   Menu,
-  Loader2,
   Navigation,
   Search,
   LogOut,
 } from "lucide-react"
 
+import { SkyMoveLogoLoader } from "../components/SkyMoveLogoLoader"
 import { useState, useEffect, useMemo } from "react"
 import axios from "axios"
 
@@ -61,6 +61,7 @@ import { issueModalSubtitle, rideTableSummary } from "./lib/admin-display"
 import { adminDashboardRoot, adminMainColumn, adminMainInner, adminSidebarBase } from "./lib/admin-shell"
 import ReportsAnalyticsPanel from "./reports-analytics-panel"
 import { logoutUser } from "../lib/authSession"
+import { filterEnabledVehicleTypeKeys, isVehicleTypeEnabledForBooking } from "../lib/vehicleTypeAvailability"
 
 
 const AdminIssuesList = ({ baseURL, toast, navigateTo }: any) => {
@@ -220,7 +221,7 @@ const AdminIssuesList = ({ baseURL, toast, navigateTo }: any) => {
       {/* Issues List */}
       {loading ? (
         <div className="text-center py-8">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-gray-400" />
+          <SkyMoveLogoLoader variant="compact" showWordmark={false} />
         </div>
       ) : issues.length === 0 ? (
         <Card className="rounded-none shadow-none">
@@ -599,7 +600,7 @@ const AdminReassignmentRequests = ({ baseURL, toast, navigateTo }: any) => {
       {/* List */}
       {loading ? (
         <div className="text-center py-8">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-gray-400" />
+          <SkyMoveLogoLoader variant="compact" showWordmark={false} />
         </div>
       ) : requests.length === 0 ? (
         <Card className="rounded-none shadow-none">
@@ -1789,6 +1790,17 @@ export default function AdminDashboard() {
     }
   }, [vehicles])
 
+  /** Subset of allowed types that are enabled for customer booking (Reports → Vehicle Types). */
+  const bookingOfferedVehicleTypes = useMemo(
+    () => (allowedVehicleTypes || []).filter((t) => isVehicleTypeEnabledForBooking(t, fareConfig?.vehicleTypes)),
+    [allowedVehicleTypes, fareConfig?.vehicleTypes]
+  )
+
+  const rentUiVehicleTypes = useMemo(
+    () => filterEnabledVehicleTypeKeys(Object.keys(rentFareForm.vehicleMultipliers || {}), fareConfig?.vehicleTypes),
+    [rentFareForm.vehicleMultipliers, fareConfig?.vehicleTypes]
+  )
+
   // Derived vehicle metrics
   const totalVehicles = vehicles.length
   const approvedVehicles = vehicles.filter((v) => v.status === 'approved').length
@@ -2856,8 +2868,7 @@ export default function AdminDashboard() {
                   <CardContent>
                     {ridesLoading ? (
                       <div className="flex flex-col items-center justify-center py-16 text-gray-500">
-                        <Loader2 className="w-8 h-8 animate-spin mb-3 text-orange-500" />
-                        <p className="text-sm">Loading rides…</p>
+                        <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading rides…" />
                       </div>
                     ) : filteredRides.length === 0 ? (
                       <div className="text-center py-14 text-gray-500">
@@ -2905,7 +2916,21 @@ export default function AdminDashboard() {
                                   onClick={(e) => {
                                     e.stopPropagation()
 
-                                    navigateTo("driver-detail", { name: ride.driver.name })
+                                    const did = ride.driverId || ride._originalDriver?._id || ride.assignedDriver?._id
+                                    if (!did) {
+                                      toast({
+                                        title: "No driver assigned",
+                                        description: "This ride does not have an assigned driver to open.",
+                                        variant: "destructive",
+                                      })
+                                      return
+                                    }
+                                    navigateTo("driver-detail", {
+                                      id: did,
+                                      _id: did,
+                                      name: ride.driver.name,
+                                      avatar: ride.driver.avatar,
+                                    })
                                   }}
                                 >
                                   <Avatar className="w-6 h-6 md:w-8 md:h-8">
@@ -3107,8 +3132,7 @@ export default function AdminDashboard() {
                   <CardContent>
                     {driversLoading ? (
                       <div className="flex flex-col items-center justify-center py-16 text-gray-500">
-                        <Loader2 className="w-8 h-8 animate-spin mb-3 text-orange-500" />
-                        <p className="text-sm">Loading drivers…</p>
+                        <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading drivers…" />
                       </div>
                     ) : filteredDrivers.length === 0 ? (
                       <div className="text-center py-14 text-gray-500">
@@ -3331,8 +3355,7 @@ export default function AdminDashboard() {
                   <CardContent>
                     {vehiclesLoading ? (
                       <div className="flex flex-col items-center justify-center py-16 text-gray-500">
-                        <Loader2 className="w-8 h-8 animate-spin mb-3 text-orange-500" />
-                        <p className="text-sm">Loading fleet…</p>
+                        <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading fleet…" />
                       </div>
                     ) : filteredVehicles.length === 0 ? (
                       <div className="text-center py-14 text-gray-500">
@@ -3516,7 +3539,7 @@ export default function AdminDashboard() {
                   <CardContent>
                     {customersLoading ? (
                       <div className="text-center py-8">
-                        <Loader2 className="w-8 h-8 animate-spin mx-auto text-gray-400" />
+                        <SkyMoveLogoLoader variant="compact" showWordmark={false} />
                       </div>
                     ) : customersState.length === 0 ? (
                       <div className="text-center py-12">
@@ -3788,9 +3811,14 @@ export default function AdminDashboard() {
                       {selectedFareTab === 'airport' ? (
                         allowedVehicleTypes.length === 0 ? (
                           <p className="text-sm text-gray-500">No allowed vehicle types configured in backend.</p>
+                        ) : bookingOfferedVehicleTypes.length === 0 ? (
+                          <p className="text-sm text-gray-500">
+                            No vehicle types are enabled for customer booking. Enable them under{" "}
+                            <span className="font-medium">Reports</span> → Booking configuration → Vehicle Types.
+                          </p>
                         ) : (
                           <div className="space-y-2">
-                            {allowedVehicleTypes.map((type) => {
+                            {bookingOfferedVehicleTypes.map((type) => {
                               const mult = fareForm.vehicleMultipliers?.[type] ?? 1
                               return (
                                 <div key={type} className="grid grid-cols-[1fr_130px] gap-2 items-center rounded-md border px-3 py-2">
@@ -3811,24 +3839,32 @@ export default function AdminDashboard() {
                       ) : (
                         Object.keys(rentFareForm.vehicleMultipliers).length === 0 ? (
                           <p className="text-sm text-gray-500">No vehicle multipliers configured for rent-a-car yet.</p>
+                        ) : rentUiVehicleTypes.length === 0 ? (
+                          <p className="text-sm text-gray-500">
+                            No vehicle types are enabled for customer booking. Enable them under{" "}
+                            <span className="font-medium">Reports</span> → Booking configuration → Vehicle Types.
+                          </p>
                         ) : (
                           <div className="space-y-2">
-                            {Object.entries(rentFareForm.vehicleMultipliers).map(([type, mult]) => (
-                              <div key={type} className="grid grid-cols-[1fr_130px] gap-2 items-center rounded-md border px-3 py-2">
-                                <p className="text-sm font-medium text-gray-800">{type}</p>
-                                <Input
-                                  type="number"
-                                  step="0.05"
-                                  min={0.1}
-                                  value={mult}
-                                  onChange={(e) => {
-                                    setRentFareForm((prev) => ({ ...prev, vehicleMultipliers: { ...prev.vehicleMultipliers, [type]: Number(e.target.value) } }))
-                                    setRentFareDirty(true)
-                                  }}
-                                  className="h-9"
-                                />
-                              </div>
-                            ))}
+                            {rentUiVehicleTypes.map((type: string) => {
+                              const mult = rentFareForm.vehicleMultipliers[type] ?? 1
+                              return (
+                                <div key={type} className="grid grid-cols-[1fr_130px] gap-2 items-center rounded-md border px-3 py-2">
+                                  <p className="text-sm font-medium text-gray-800">{type}</p>
+                                  <Input
+                                    type="number"
+                                    step="0.05"
+                                    min={0.1}
+                                    value={mult}
+                                    onChange={(e) => {
+                                      setRentFareForm((prev) => ({ ...prev, vehicleMultipliers: { ...prev.vehicleMultipliers, [type]: Number(e.target.value) } }))
+                                      setRentFareDirty(true)
+                                    }}
+                                    className="h-9"
+                                  />
+                                </div>
+                              )
+                            })}
                           </div>
                         )
                       )}
@@ -3842,9 +3878,11 @@ export default function AdminDashboard() {
                             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{km} km</p>
                             {allowedVehicleTypes.length === 0 ? (
                               <div className="text-xs text-gray-500">No allowed vehicle types configured.</div>
+                            ) : bookingOfferedVehicleTypes.length === 0 ? (
+                              <div className="text-xs text-gray-500">No types enabled for customers (see Reports → Vehicle Types).</div>
                             ) : (
                               <div className="space-y-1.5">
-                                {allowedVehicleTypes.map((type) => {
+                                {bookingOfferedVehicleTypes.map((type) => {
                                   const mult = fareForm.vehicleMultipliers?.[type] ?? 1
                                   const price = (fareForm.basePerKm * km * mult * fareForm.surgeMultiplier).toFixed(2)
                                   return (
@@ -3864,9 +3902,12 @@ export default function AdminDashboard() {
                             <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{hours} hour(s)</p>
                             {Object.entries(rentFareForm.vehicleMultipliers).length === 0 ? (
                               <div className="text-xs text-gray-500">Configure vehicle multipliers to see price previews.</div>
+                            ) : rentUiVehicleTypes.length === 0 ? (
+                              <div className="text-xs text-gray-500">No types enabled for customers (see Reports → Vehicle Types).</div>
                             ) : (
                               <div className="space-y-1.5">
-                                {Object.entries(rentFareForm.vehicleMultipliers).map(([type, mult]) => {
+                                {rentUiVehicleTypes.map((type: string) => {
+                                  const mult = rentFareForm.vehicleMultipliers[type] ?? 1
                                   const price = Math.max(rentFareForm.minimumFare, (rentFareForm.baseRatePerHour * hours * mult * rentFareForm.surgeMultiplier))
                                   return (
                                     <div key={type} className="flex items-center justify-between text-sm">
@@ -3930,8 +3971,7 @@ export default function AdminDashboard() {
                 <CardContent>
                   {tripsLoading ? (
                     <div className="flex flex-col items-center justify-center py-16 text-gray-500">
-                      <Loader2 className="w-8 h-8 animate-spin mb-3 text-orange-500" />
-                      <p className="text-sm">Loading trips…</p>
+                      <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading trips…" />
                     </div>
                   ) : filteredTrips.length === 0 ? (
                     <div className="text-center py-14 text-gray-500">
@@ -4019,19 +4059,25 @@ export default function AdminDashboard() {
               {driverApplications.map((application) => (
                 <div key={application.id} className="border border-gray-200 p-4 bg-white">
                   <div className="flex items-start gap-3 md:gap-4 mb-4">
-                    <Avatar className="w-10 h-10 md:w-12 md:h-12">
-                      <AvatarImage src={application.avatar || "/placeholder.svg"} className="rounded-full" />
-
-                      <AvatarFallback className="rounded-full">
-                        {application.name
-
-                          .split(" ")
-
-                          .map((n) => n[0])
-
-                          .join("")}
-                      </AvatarFallback>
-                    </Avatar>
+                    <div className="shrink-0 flex flex-col items-center gap-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Photo</span>
+                      {application.avatar ? (
+                        <img
+                          src={application.avatar}
+                          alt=""
+                          className="w-14 h-14 md:w-16 md:h-16 rounded-full object-cover border border-gray-200 bg-gray-50"
+                        />
+                      ) : (
+                        <Avatar className="w-14 h-14 md:w-16 md:h-16">
+                          <AvatarFallback className="rounded-full text-sm">
+                            {application.name
+                              .split(" ")
+                              .map((n) => n[0])
+                              .join("")}
+                          </AvatarFallback>
+                        </Avatar>
+                      )}
+                    </div>
 
                     <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-gray-900 text-sm md:text-base">{application.name}</h3>

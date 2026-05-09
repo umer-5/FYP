@@ -6,7 +6,8 @@ import { PaymentCheckout } from '@/components/PaymentCheckout';
 import { getBookingDetails } from '@/services/paymentService';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, CheckCircle, Loader2, Shield, MapPin, Users, Calendar, Navigation, Lock } from 'lucide-react';
+import { AlertCircle, CheckCircle, Shield, MapPin, Users, Calendar, Navigation, Lock } from 'lucide-react';
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from '@/components/SkyMoveLogoLoader';
 import { useToast } from '@/hooks/use-toast';
 import { appCenteredScreen, appPageBackground } from '@/lib/app-shell';
 
@@ -101,7 +102,7 @@ const RecreationalTripCheckoutForm = ({
           >
             {isProcessing ? (
               <span className="flex items-center justify-center gap-2">
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <SkyMoveLogoMark variant="micro" />
                 Processing...
               </span>
             ) : (
@@ -229,10 +230,10 @@ export default function PaymentPage() {
       <div className={appCenteredScreen}>
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
-            <div className="flex justify-center">
-              <Loader2 className="h-12 w-12 animate-spin text-[#f97015]" />
-            </div>
-            <p className="text-center mt-4 text-gray-600">Loading payment details...</p>
+            <SkyMoveLogoLoader
+              variant="full"
+              message="Loading payment details…"
+            />
           </CardContent>
         </Card>
       </div>

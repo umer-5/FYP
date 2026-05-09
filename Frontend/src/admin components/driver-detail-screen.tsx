@@ -555,7 +555,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useNavigation } from "./navigation-context"
-import { ArrowLeft, Star, MapPin, Phone, Mail, Calendar, Car, Clock, CheckCircle, Edit, Ban, UserCheck, Loader2 } from "lucide-react"
+import { ArrowLeft, Star, MapPin, Phone, Mail, Calendar, Car, Clock, CheckCircle, Edit, Ban, UserCheck } from "lucide-react"
+import { SkyMoveLogoLoader } from "../components/SkyMoveLogoLoader"
 import { useMobile } from "../hooks/use-mobile"
 import { useEffect, useState } from "react"
 import axios from "axios"
@@ -735,10 +736,7 @@ export default function DriverDetailScreen() {
   if (loading) {
     return (
       <div className={`${adminPageBackground} flex items-center justify-center p-8`}>
-        <div className="text-center">
-          <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-[#f97015]" aria-hidden />
-          <p className="text-gray-600">Loading driver...</p>
-        </div>
+        <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading driver…" />
       </div>
     )
   }
@@ -752,7 +750,9 @@ export default function DriverDetailScreen() {
   }
 
   const name = driver?.fullName || driver?.name || 'Driver'
-  const avatar = driver?.picture?.url || driver?.avatar || '/placeholder.svg'
+  const pic = driver?.picture
+  const avatar =
+    (typeof pic === "string" ? pic : pic?.url) || driver?.avatar || "/placeholder.svg"
   const status = driver?.isSuspended ? 'Suspended' : (driver?.complianceStatus === 'approved' ? 'Approved' : 'Pending')
   const rating = driver?.rating || driver?.averageRating || 0
   const totalRides = driver?.totalRides || 0
@@ -958,7 +958,7 @@ export default function DriverDetailScreen() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {driver.documents?.length === 0 ? (
+                  {!driver.documents?.length ? (
                     <div className="p-4 text-center text-gray-500">No documents found</div>
                   ) : (
                     driver.documents.map((doc: any, index: number) => (

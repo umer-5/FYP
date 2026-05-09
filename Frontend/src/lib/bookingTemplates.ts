@@ -18,6 +18,11 @@ export interface BookingTemplate {
   pickupLocation?: string;
   dropoffLocation?: string;
   vehicleType?: string;
+  /** Optional snapshot (airport). */
+  passengerName?: string;
+  passengerPhone?: string;
+  /** Optional snapshot (city-to-city). */
+  passengers?: number;
   paymentMethod?: string;
   note?: string;
   extraFields?: Record<string, unknown>;
@@ -46,6 +51,9 @@ export type CreateBookingTemplateBody = {
   pickupLocation?: string;
   dropoffLocation?: string;
   vehicleType?: string;
+  passengerName?: string;
+  passengerPhone?: string;
+  passengers?: number;
   paymentMethod?: string;
   note?: string;
   extraFields?: Record<string, unknown>;

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react"
 import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet"
 import { Button } from "@/components/ui/button"
 import { X, Crosshair, Search, MapPin } from "lucide-react"
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
 
@@ -217,8 +218,8 @@ export default function MapLocationPicker({ open, onClose, initialAddress, onSel
                     className="w-full px-3 py-2 border rounded pr-8"
                   />
                   {isSearching && (
-                    <div className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-orange-600"></div>
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2 transform">
+                      <SkyMoveLogoMark variant="micro" className="scale-90" />
                     </div>
                   )}
                 </div>

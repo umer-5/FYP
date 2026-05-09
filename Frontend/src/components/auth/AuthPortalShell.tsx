@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   appAuthBackdrop,
@@ -16,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { SkyMoveLogoLoader } from "@/components/SkyMoveLogoLoader";
 
 const portalBadge: Record<
   "customer" | "driver" | "admin",
@@ -139,15 +139,10 @@ export function AuthSessionLoading({ message }: AuthLoadingProps) {
             "mx-auto w-full max-w-md p-10 shadow-slate-300/30"
           )}
         >
-          <div className="flex flex-col items-center gap-4 text-center">
-            <Loader2
-              className="h-9 w-9 animate-spin text-primary"
-              aria-hidden
-            />
-            <p className="text-sm font-medium text-slate-600">
-              {message ?? "Checking your session…"}
-            </p>
-          </div>
+          <SkyMoveLogoLoader
+            variant="full"
+            message={message ?? "Checking your session…"}
+          />
         </Card>
       </div>
     </div>

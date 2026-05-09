@@ -335,7 +335,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useNavigation } from "./navigation-context"
-import { ArrowLeft, Star, Phone, Mail, Calendar, MapPin, CreditCard, Gift, MessageSquare, Ban, Loader2, AlertTriangle } from "lucide-react"
+import { ArrowLeft, Star, Phone, Mail, Calendar, MapPin, CreditCard, Gift, MessageSquare, Ban, AlertTriangle } from "lucide-react"
+import { SkyMoveLogoLoader } from "@/components/SkyMoveLogoLoader"
 import { useMobile } from "../hooks/use-mobile"
 import { useState, useEffect } from "react"
 import axios from "axios"
@@ -472,10 +473,7 @@ export default function CustomerDetailScreen() {
   if (loading) {
     return (
       <div className={`${adminPageBackground} flex items-center justify-center`}>
-        <div className="text-center">
-          <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-[#f97015]" aria-hidden />
-          <p className="text-gray-500">Loading customer details...</p>
-        </div>
+        <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading customer details…" />
       </div>
     )
   }

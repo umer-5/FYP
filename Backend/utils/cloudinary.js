@@ -63,3 +63,22 @@ export const deleteFromCloudinary = async (publicId) => {
     throw new Error('Failed to delete file from Cloudinary.');
   }
 };
+
+/**
+ * Resolve a Cloudinary public_id for destroy(), from stored { public_id }, URL string, or legacy { url }.
+ * @param {string|{ public_id?: string, url?: string }|null|undefined} stored
+ * @returns {string|null}
+ */
+export const resolveCloudinaryPublicIdForDelete = (stored) => {
+  if (!stored) return null;
+  if (typeof stored === 'object' && stored.public_id) return String(stored.public_id);
+  const url = typeof stored === 'string' ? stored : stored.url;
+  if (!url || typeof url !== 'string') return null;
+  const marker = '/upload/';
+  const i = url.indexOf(marker);
+  if (i === -1) return null;
+  let tail = url.slice(i + marker.length);
+  tail = tail.replace(/^v\d+\//, '');
+  tail = tail.split('?')[0];
+  return tail || null;
+};

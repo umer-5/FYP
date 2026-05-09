@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Shield,
   ArrowLeft,
-  Loader2,
   Clock,
   CheckCircle,
   XCircle,
@@ -23,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader";
 import {
   appCardSurface,
   appHeaderBar,
@@ -104,7 +104,7 @@ export default function MyIssues() {
       case "in-progress":
         return (
           <Badge variant="default" className="flex items-center gap-1 bg-blue-500">
-            <Loader2 className="w-3 h-3 animate-spin" />
+            <SkyMoveLogoMark variant="micro" className="scale-[0.45]" />
             In Progress
           </Badge>
         );
@@ -146,7 +146,7 @@ export default function MyIssues() {
   if (loading) {
     return (
       <div className={`${appPageBackground} flex items-center justify-center`}>
-        <Loader2 className="h-9 w-9 animate-spin text-[#f97015]" aria-hidden />
+        <SkyMoveLogoLoader variant="full" message="Loading your issues…" />
       </div>
     );
   }

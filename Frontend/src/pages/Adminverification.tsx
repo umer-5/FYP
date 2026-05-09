@@ -10,7 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ArrowLeft, Loader2, Mail, Shield } from "lucide-react";
+import { ArrowLeft, Mail, Shield } from "lucide-react";
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { resolveValidSessionRedirect } from "@/lib/authSession";
@@ -298,7 +299,7 @@ const Adminverification = () => {
                 >
                   {forgotLoading ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <SkyMoveLogoMark variant="micro" className="mr-2" />
                       Sending…
                     </>
                   ) : (
@@ -335,7 +336,7 @@ const Adminverification = () => {
                 >
                   {forgotLoading ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <SkyMoveLogoMark variant="micro" className="mr-2" />
                       Verifying…
                     </>
                   ) : (
@@ -369,7 +370,7 @@ const Adminverification = () => {
                 >
                   {forgotLoading ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <SkyMoveLogoMark variant="micro" className="mr-2" />
                       Saving…
                     </>
                   ) : (
@@ -441,7 +442,7 @@ const Adminverification = () => {
             >
               {loading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" className="mr-2" />
                   Signing in…
                 </>
               ) : (
@@ -486,7 +487,7 @@ const Adminverification = () => {
             >
               {loading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" className="mr-2" />
                   Verifying…
                 </>
               ) : (

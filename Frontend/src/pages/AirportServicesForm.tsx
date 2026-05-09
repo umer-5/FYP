@@ -1607,7 +1607,6 @@ import {
   Route,
   AlertCircle,
   CheckCircle,
-  Loader2,
   Plane,
   Navigation,
   Map as MapIcon,
@@ -1616,9 +1615,11 @@ import { Button } from "@/components/ui/button"
 import axios, { AxiosError } from "axios"
 import { toast } from "@/components/ui/use-toast"
 import { BookingTemplateControls } from "@/components/BookingTemplateControls"
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 import { defaultServiceAvailability, fetchServiceAvailability } from "@/lib/serviceAvailability"
+import { isVehicleTypeEnabledForBooking } from "@/lib/vehicleTypeAvailability"
 
 // OpenRouteService API Configuration
 const OPENROUTE_API_KEY = "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImE1ZDVjMTNiOGFmMjQ1OTlhMjNlYmFhOGNlOWUyNzM0IiwiaCI6Im11cm11cjY0In0="
@@ -1946,7 +1947,7 @@ function LiveMap({
       <div ref={mapRef} className="w-full h-full" style={{ minHeight: "100%" }} />
       {isLoadingRoute && (
         <div className="absolute top-6 left-6 bg-white/95 backdrop-blur rounded-xl shadow-2xl p-4 z-[1000] flex items-center gap-3 border-l-4 border-[#f97015]">
-          <Loader2 className="h-6 w-6 animate-spin text-[#f97015]" />
+          <SkyMoveLogoMark variant="minimal" />
           <span className="text-sm font-semibold">Calculating optimal route...</span>
         </div>
       )}
@@ -2117,9 +2118,12 @@ const OpenStreetMapsBooking = () => {
         
         if (response.data) {
           const basePerKm = response.data.basePerKm || 50
-          const multipliers = response.data.vehicleMultipliers
-          
-          const vehicles: VehicleType[] = Object.entries(multipliers).map(([key, mult]: [string, any]) => {
+          const raw = response.data.vehicleMultipliers || {}
+          const multipliers = raw instanceof Map ? Object.fromEntries(raw) : { ...raw }
+          const vtConfig = response.data.vehicleTypes
+          const vehicles: VehicleType[] = Object.entries(multipliers)
+            .filter(([key]) => isVehicleTypeEnabledForBooking(key, vtConfig))
+            .map(([key, mult]: [string, any]) => {
             const multiplier = typeof mult === 'number' ? mult : 1
             const pricePerKm = Math.round(basePerKm * multiplier)
             
@@ -2141,10 +2145,12 @@ const OpenStreetMapsBooking = () => {
           })
           
           setVehicleTypes(vehicles)
-          
-          if (vehicles.length > 0 && !formData.vehicleType) {
-            handleInputChange("vehicleType", vehicles[0].value)
-          }
+          setFormData((prev) => {
+            if (vehicles.length === 0) return prev
+            const ok = vehicles.some((v) => v.value === prev.vehicleType)
+            if (ok) return prev
+            return { ...prev, vehicleType: vehicles[0].value }
+          })
         } else {
           throw new Error("Using fallback vehicles")
         }
@@ -2745,7 +2751,9 @@ const OpenStreetMapsBooking = () => {
                     autoFocus
                   />
                   {isSearching && (
-                    <Loader2 className="absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 animate-spin text-gray-400" />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <SkyMoveLogoMark variant="micro" />
+                    </span>
                   )}
                 </div>
                 
@@ -2948,6 +2956,9 @@ const OpenStreetMapsBooking = () => {
                 pickupLocation: formData.fromLocation,
                 dropoffLocation: formData.toLocation,
                 vehicleType: formData.vehicleType,
+                passengerName: formData.passengerName,
+                passengerPhone: formData.passengerMobile,
+                note: formData.noteForDriver,
                 suggestedLabel:
                   formData.fromLocation && formData.toLocation
                     ? `${formData.fromLocation.slice(0, 32)} → ${formData.toLocation.slice(0, 32)}`
@@ -2980,6 +2991,13 @@ const OpenStreetMapsBooking = () => {
                     toLocation: dropName || prev.toLocation,
                     toCoordinates: toCoords,
                     vehicleType: (t.vehicleType || "").trim() || prev.vehicleType,
+                    ...(t.passengerName !== undefined
+                      ? { passengerName: String(t.passengerName ?? "").trim() }
+                      : {}),
+                    ...(t.passengerPhone !== undefined
+                      ? { passengerMobile: String(t.passengerPhone ?? "").trim() }
+                      : {}),
+                    ...(t.note !== undefined ? { noteForDriver: String(t.note ?? "").trim() } : {}),
                   }
                 })
 
@@ -3115,7 +3133,7 @@ const OpenStreetMapsBooking = () => {
                 </h3>
                 {isLoadingVehicles ? (
                   <div className="flex items-center justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#f97015]" />
+                    <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading vehicles…" />
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -3242,7 +3260,7 @@ const OpenStreetMapsBooking = () => {
                   <div>
                     {isLoadingEstimate ? (
                       <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#f97015]" />
+                        <SkyMoveLogoMark variant="micro" />
                         <span className="text-sm text-gray-600">Calculating...</span>
                       </div>
                     ) : (
@@ -3280,7 +3298,7 @@ const OpenStreetMapsBooking = () => {
             >
               {isSubmitting ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" />
                   Processing...
                 </span>
               ) : (

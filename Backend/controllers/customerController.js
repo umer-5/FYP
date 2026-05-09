@@ -32,11 +32,20 @@ const pickTemplateBody = (body, { partial } = { partial: false }) => {
     out.serviceType = body.serviceType;
   }
 
-  ['pickupLocation', 'dropoffLocation', 'vehicleType', 'note'].forEach((key) => {
+  ['pickupLocation', 'dropoffLocation', 'vehicleType', 'note', 'passengerName', 'passengerPhone'].forEach((key) => {
     if (body[key] !== undefined) {
       out[key] = body[key] === null || body[key] === '' ? '' : String(body[key]).trim();
     }
   });
+
+  if (body.passengers !== undefined) {
+    if (body.passengers === null || body.passengers === '') {
+      out.passengers = undefined;
+    } else {
+      const n = Number(body.passengers);
+      if (Number.isFinite(n) && n >= 0) out.passengers = Math.floor(n);
+    }
+  }
 
   if (body.paymentMethod !== undefined) {
     out.paymentMethod = PAYMENT_METHODS.includes(body.paymentMethod) ? body.paymentMethod : 'Online';
@@ -113,8 +122,18 @@ const hasDuplicateTemplate = (templates, payload, { excludeId } = {}) => {
 
 const finalizeBookingTemplatePayload = (payload) => {
   const out = { ...payload };
-  out.note = '';
-  out.paymentMethod = 'Online';
+  if (out.note === undefined || out.note === null) out.note = '';
+  else out.note = String(out.note).trim();
+  out.paymentMethod = PAYMENT_METHODS.includes(out.paymentMethod) ? out.paymentMethod : 'Online';
+  if (out.passengerName === undefined || out.passengerName === null) out.passengerName = '';
+  else out.passengerName = String(out.passengerName).trim();
+  if (out.passengerPhone === undefined || out.passengerPhone === null) out.passengerPhone = '';
+  else out.passengerPhone = String(out.passengerPhone).trim();
+  if (out.passengers !== undefined && out.passengers !== null) {
+    const n = Number(out.passengers);
+    out.passengers = Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined;
+  }
+  if (!Number.isFinite(out.passengers)) delete out.passengers;
   delete out.extraFields;
   return out;
 };
@@ -140,8 +159,12 @@ export const createBookingTemplate = async (req, res) => {
 
     const pickup = String(payload.pickupLocation || '').trim();
     const dropoff = String(payload.dropoffLocation || '').trim();
-    if (!pickup || !dropoff) {
-      return res.status(400).json({ success: false, error: 'Pickup and drop-off locations are required' });
+    const rentACar = payload.serviceType === 'rent-a-car';
+    if (!pickup || (!rentACar && !dropoff)) {
+      return res.status(400).json({
+        success: false,
+        error: rentACar ? 'Pickup location is required' : 'Pickup and drop-off locations are required',
+      });
     }
     if (!allowsSamePickupDropoff(payload.serviceType) && isSamePickupDropoff(pickup, dropoff)) {
       return res.status(400).json({ success: false, error: 'Pickup and drop-off cannot be the same' });
@@ -202,6 +225,13 @@ export const updateBookingTemplate = async (req, res) => {
     const mergedVehicle =
       patch.vehicleType !== undefined ? patch.vehicleType : template.vehicleType;
     const mergedLabel = patch.label !== undefined ? patch.label : template.label;
+    const mergedNote = patch.note !== undefined ? patch.note : template.note;
+    const mergedPassengerName =
+      patch.passengerName !== undefined ? patch.passengerName : template.passengerName;
+    const mergedPassengerPhone =
+      patch.passengerPhone !== undefined ? patch.passengerPhone : template.passengerPhone;
+    const mergedPassengers =
+      patch.passengers !== undefined ? patch.passengers : template.passengers;
 
     const pickup = String(mergedPickup || '').trim();
     const dropoff = String(mergedDropoff || '').trim();
@@ -227,8 +257,11 @@ export const updateBookingTemplate = async (req, res) => {
       dropoffLocation: mergedDropoff,
       vehicleType: mergedVehicle,
       label: mergedLabel,
-      note: '',
-      paymentMethod: 'Online',
+      note: mergedNote,
+      passengerName: mergedPassengerName,
+      passengerPhone: mergedPassengerPhone,
+      passengers: mergedPassengers,
+      paymentMethod: template.paymentMethod,
     });
 
     if (hasDuplicateTemplate(customer.bookingTemplates, mergedPayload, { excludeId: templateId })) {

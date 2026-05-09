@@ -102,7 +102,9 @@ otpExpiry: {
   },
   picture: {
     url: { type: String },
-    public_id: { type: String }
+    public_id: { type: String },
+    isApproved: { type: Boolean },
+    rejectionReason: { type: String },
   },
   twoFactorEnabled: {
     type: Boolean,

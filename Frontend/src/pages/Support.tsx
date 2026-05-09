@@ -19,8 +19,8 @@ import {
   MessageSquare,
   Shield,
   ArrowLeft,
-  Loader2,
 } from "lucide-react";
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader";
 import {
   appCardSurface,
   appHeaderBar,
@@ -264,7 +264,7 @@ export default function Support() {
                   </Label>
                   {loadingRides ? (
                     <div className="flex items-center justify-center py-4">
-                      <Loader2 className="w-6 h-6 animate-spin" />
+                      <SkyMoveLogoMark variant="minimal" />
                     </div>
                   ) : (
                     <Select
@@ -362,7 +362,7 @@ export default function Support() {
                 >
                   {loading ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      <SkyMoveLogoMark variant="micro" className="mr-2" />
                       Submitting...
                     </>
                   ) : (

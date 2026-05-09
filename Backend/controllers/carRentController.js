@@ -14,11 +14,15 @@ export const getFareConfig = async (req, res) => {
     const fareConfig = await RentACarFareConfig.findOne({ singleton: "FARE_CONFIG_RENT_A_CAR" });
     if (!fareConfig) return res.status(500).json({ error: "Fare configuration not found" });
 
+    const mainFare = await FareConfig.findOne({ singleton: "FARE_CONFIG" }).lean();
+
     res.json({
       baseRatePerHour: fareConfig.baseRatePerHour,
       vehicleMultipliers: fareConfig.vehicleMultipliers,
       surgeMultiplier: fareConfig.surgeMultiplier,
-      minimumFare: fareConfig.minimumFare
+      minimumFare: fareConfig.minimumFare,
+      /** Same flags as airport/city (Reports → Vehicle Types); rent-a-car UI should hide disabled types. */
+      vehicleTypes: mainFare?.vehicleTypes ?? null,
     });
   } catch (err) {
     console.error("❌ getFareConfig error:", err);

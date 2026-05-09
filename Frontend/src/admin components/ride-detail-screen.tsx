@@ -1811,7 +1811,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { useNavigation } from "./navigation-context"
-import { ArrowLeft, Star, Phone, DollarSign, Car, Route, CheckCircle, MessageSquare, RefreshCw, Clock, AlertCircle, UserX, Loader2 } from "lucide-react"
+import { ArrowLeft, Star, Phone, DollarSign, Car, Route, CheckCircle, MessageSquare, RefreshCw, Clock, AlertCircle, UserX } from "lucide-react"
+import { SkyMoveLogoLoader } from "@/components/SkyMoveLogoLoader"
 import { useMobile } from "../hooks/use-mobile"
 import { useEffect, useState } from "react"
 import axios from "axios"
@@ -2237,10 +2238,7 @@ export default function RideDetailScreen() {
   if (loadingRide) {
     return (
       <div className={`${adminPageBackground} flex items-center justify-center p-8`}>
-        <div className="text-center">
-          <Loader2 className="mx-auto mb-4 h-10 w-10 animate-spin text-[#f97015]" aria-hidden />
-          <p className="text-gray-600">Loading ride...</p>
-        </div>
+        <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading ride…" />
       </div>
     )
   }

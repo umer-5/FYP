@@ -87,6 +87,11 @@ const customerSchema = new Schema({
         pickupLocation: { type: String, trim: true },
         dropoffLocation: { type: String, trim: true },
         vehicleType: { type: String, trim: true },
+        /** Optional template snapshot (airport) */
+        passengerName: { type: String, trim: true },
+        passengerPhone: { type: String, trim: true },
+        /** Optional template snapshot (city-to-city) */
+        passengers: { type: Number, min: 0 },
         paymentMethod: { type: String, enum: ['Cash', 'Card', 'Online'], default: 'Online' },
         note: { type: String, default: '' },
         /** Arbitrary snapshot fields per service (dates, coords, trip ids, etc.) */

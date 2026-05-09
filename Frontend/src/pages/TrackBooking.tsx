@@ -14,6 +14,7 @@ import {
   appPageBackground,
   appPageBody,
 } from '@/lib/app-shell';
+import { SkyMoveLogoLoader } from '@/components/SkyMoveLogoLoader';
 import { io, Socket } from 'socket.io-client';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -702,8 +703,7 @@ export default function TrackBookingPage() {
     return (
       <div className={`${appPageBackground} flex items-center justify-center p-4`}>
         <div className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-2 border-gray-200 border-t-[#f97015]" />
-          <p className="text-gray-600">Loading tracking information...</p>
+          <SkyMoveLogoLoader variant="full" message="Loading tracking information…" />
         </div>
       </div>
     );

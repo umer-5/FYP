@@ -10,7 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ArrowLeft, AlertCircle, Loader2, Phone, Shield } from "lucide-react";
+import { ArrowLeft, AlertCircle, Phone, Shield } from "lucide-react";
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { appAuthInput, appAuthOtpInput } from "@/lib/app-shell";
@@ -387,7 +388,7 @@ const LoginDriverPhoneVerification = () => {
                 >
                   {forgotLoading ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <SkyMoveLogoMark variant="micro" className="mr-2" />
                       Sending…
                     </>
                   ) : (
@@ -433,7 +434,7 @@ const LoginDriverPhoneVerification = () => {
                 >
                   {forgotLoading ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <SkyMoveLogoMark variant="micro" className="mr-2" />
                       Updating…
                     </>
                   ) : (
@@ -500,7 +501,7 @@ const LoginDriverPhoneVerification = () => {
             >
               {loading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" className="mr-2" />
                   Signing in…
                 </>
               ) : (
@@ -551,7 +552,7 @@ const LoginDriverPhoneVerification = () => {
             >
               {loading ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" className="mr-2" />
                   Verifying…
                 </>
               ) : (

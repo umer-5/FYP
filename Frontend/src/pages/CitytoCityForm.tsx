@@ -597,7 +597,6 @@ import {
   Star,
   Shield,
   CheckCircle,
-  Loader2,
   AlertCircle,
   Users,
 } from "lucide-react"
@@ -605,7 +604,9 @@ import { Button } from "@/components/ui/button"
 import axios, { AxiosError } from "axios"
 import { toast } from "@/components/ui/use-toast"
 import { BookingTemplateControls } from "@/components/BookingTemplateControls"
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 import { defaultServiceAvailability, fetchServiceAvailability } from "@/lib/serviceAvailability"
+import { isVehicleTypeEnabledForBooking } from "@/lib/vehicleTypeAvailability"
 
 const BACKEND_URL = "http://localhost:5000"
 
@@ -825,9 +826,12 @@ const CityToCityForm = () => {
         
         if (response.data) {
           const basePerKm = response.data.basePerKm || 50
-          const multipliers = response.data.vehicleMultipliers
-          
-          const vehicles: VehicleType[] = Object.entries(multipliers).map(([key, mult]: [string, any]) => {
+          const raw = response.data.vehicleMultipliers || {}
+          const multipliers = raw instanceof Map ? Object.fromEntries(raw) : { ...raw }
+          const vtConfig = response.data.vehicleTypes
+          const vehicles: VehicleType[] = Object.entries(multipliers)
+            .filter(([key]) => isVehicleTypeEnabledForBooking(key, vtConfig))
+            .map(([key, mult]: [string, any]) => {
             const multiplier = typeof mult === 'number' ? mult : 1
             const pricePerKm = Math.round(basePerKm * multiplier)
             
@@ -848,10 +852,14 @@ const CityToCityForm = () => {
           })
           
           setVehicleTypes(vehicles)
-          
-          if (vehicles.length > 0 && !formData.vehicleType) {
-            handleInputChange("vehicleType", vehicles[0].value)
-          }
+          setFormData((prev) => {
+            if (vehicles.length === 0) return prev
+            const ok = vehicles.some((v) => v.value === prev.vehicleType)
+            if (ok) return prev
+            return { ...prev, vehicleType: vehicles[0].value }
+          })
+        } else {
+          throw new Error("Using fallback vehicles")
         }
       } catch (err) {
         console.warn("⚠️ Using fallback vehicle types")
@@ -1125,6 +1133,8 @@ const CityToCityForm = () => {
                 pickupLocation: formData.originCity,
                 dropoffLocation: formData.destinationCity,
                 vehicleType: formData.vehicleType,
+                passengers: formData.passengers,
+                note: formData.note,
                 suggestedLabel:
                   formData.originCity && formData.destinationCity
                     ? `${formData.originCity} → ${formData.destinationCity}`
@@ -1147,6 +1157,14 @@ const CityToCityForm = () => {
                   destinationCoords:
                     destCityData?.coordinates ??
                     (dest === prev.destinationCity ? prev.destinationCoords : null),
+                  ...(t.passengers !== undefined && t.passengers !== null
+                    ? {
+                        passengers: Number.isFinite(Number(t.passengers))
+                          ? Math.max(0, Math.floor(Number(t.passengers)))
+                          : prev.passengers,
+                      }
+                    : {}),
+                  ...(t.note !== undefined ? { note: String(t.note ?? "").trim() } : {}),
                 }))
               }}
             />
@@ -1291,7 +1309,7 @@ const CityToCityForm = () => {
               </h3>
               {isLoadingVehicles ? (
                 <div className="flex items-center justify-center py-8">
-                  <Loader2 className="h-6 w-6 animate-spin text-[#f97015]" />
+                  <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading vehicles…" />
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1375,7 +1393,7 @@ const CityToCityForm = () => {
                   <div>
                     {isLoadingEstimate ? (
                       <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin text-[#f97015]" />
+                        <SkyMoveLogoMark variant="micro" />
                         <span className="text-sm text-gray-600">Calculating...</span>
                       </div>
                     ) : (
@@ -1411,7 +1429,7 @@ const CityToCityForm = () => {
             >
               {isSubmitting ? (
                 <span className="flex items-center justify-center gap-2">
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <SkyMoveLogoMark variant="micro" />
                   Processing...
                 </span>
               ) : (

@@ -3,7 +3,8 @@ import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Loader2, Phone, Shield } from "lucide-react";
+import { ArrowLeft, Phone, Shield } from "lucide-react";
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { appAuthInput, appAuthOtpInput } from "@/lib/app-shell";
@@ -243,7 +244,7 @@ const DriverPhoneVerification = () => {
           >
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <SkyMoveLogoMark variant="micro" className="mr-2" />
                 Sending code…
               </>
             ) : (
@@ -280,7 +281,7 @@ const DriverPhoneVerification = () => {
           >
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <SkyMoveLogoMark variant="micro" className="mr-2" />
                 Verifying…
               </>
             ) : (

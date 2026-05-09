@@ -117,12 +117,16 @@ export default function CarRegistrationScreen() {
               </SelectTrigger>
               <SelectContent className="rounded-none">
                 {/* TODO UMER: The types below are just examples - customize them based on our needs */}
-                <SelectItem value="sedan">Sedan</SelectItem>
+                {/* <SelectItem value="sedan">Sedan</SelectItem>
                 <SelectItem value="suv">Standard</SelectItem>
                 <SelectItem value="van">Executive</SelectItem>
                 <SelectItem value="hatchback">Hatchback</SelectItem>
                 <SelectItem value="truck">Truck</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
+                <SelectItem value="other">Other</SelectItem> */}
+                <SelectItem value="Standard">Standard</SelectItem>
+                <SelectItem value="Executive">Executive</SelectItem>
+                <SelectItem value="Minibus">Minibus</SelectItem>
+                <SelectItem value="Luxury">Luxury</SelectItem>
               </SelectContent>
             </Select>
           </div>

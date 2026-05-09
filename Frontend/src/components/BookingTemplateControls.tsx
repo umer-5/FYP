@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookmarkPlus, Loader2 } from "lucide-react";
+import { BookmarkPlus } from "lucide-react";
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,17 +35,37 @@ export type TemplateSnapshot = {
   dropoffLocation?: string;
   vehicleType?: string;
   suggestedLabel?: string;
+  /** Airport — optional */
+  passengerName?: string;
+  passengerPhone?: string;
+  /** City-to-city — optional */
+  passengers?: number | string;
+  /** All three services — optional */
+  note?: string;
 };
 
-function validateBookingTemplateSnapshot(snap: TemplateSnapshot): string | null {
+function validateBookingTemplateSnapshot(
+  snap: TemplateSnapshot,
+  serviceType: BookingTemplateServiceType
+): string | null {
   const p = (snap.pickupLocation || "").trim();
   const d = (snap.dropoffLocation || "").trim();
-  if (!p || !d) {
-    return "Select both pickup and drop-off before saving a template.";
+  const rentACar = serviceType === "rent-a-car";
+
+  if (!p) {
+    return rentACar
+      ? "Select a pickup location before saving a template."
+      : "Select both pickup and drop-off before saving a template.";
   }
-  if (p.toLowerCase() === d.toLowerCase()) {
-    return "Pickup and drop-off cannot be the same.";
+  if (!rentACar) {
+    if (!d) {
+      return "Select both pickup and drop-off before saving a template.";
+    }
+    if (p.toLowerCase() === d.toLowerCase()) {
+      return "Pickup and drop-off cannot be the same.";
+    }
   }
+
   if (!(snap.vehicleType || "").trim()) {
     return "Select a vehicle type before saving.";
   }
@@ -109,7 +130,7 @@ export function BookingTemplateControls({
 
   const openSave = () => {
     const snap = buildSnapshot();
-    const err = validateBookingTemplateSnapshot(snap);
+    const err = validateBookingTemplateSnapshot(snap, serviceType);
     if (err) {
       toast({ title: "Cannot save template", description: err, variant: "destructive" });
       return;
@@ -129,20 +150,31 @@ export function BookingTemplateControls({
       return;
     }
     const snap = buildSnapshot();
-    const err = validateBookingTemplateSnapshot(snap);
+    const err = validateBookingTemplateSnapshot(snap, serviceType);
     if (err) {
       toast({ title: "Cannot save template", description: err, variant: "destructive" });
       return;
     }
     setSaving(true);
     try {
+      const dropTrim = (snap.dropoffLocation || "").trim();
       const body: CreateBookingTemplateBody = {
         label: trimmed,
         serviceType,
         pickupLocation: snap.pickupLocation?.trim(),
-        dropoffLocation: snap.dropoffLocation?.trim(),
+        ...(dropTrim ? { dropoffLocation: dropTrim } : {}),
         vehicleType: (snap.vehicleType || "").trim(),
+        passengerName: (snap.passengerName ?? "").trim(),
+        passengerPhone: (snap.passengerPhone ?? "").trim(),
+        note: (snap.note ?? "").trim(),
       };
+      const pax = snap.passengers;
+      if (pax !== undefined && pax !== null && `${pax}`.trim() !== "") {
+        const n = Number(pax);
+        if (Number.isFinite(n) && n >= 0) {
+          body.passengers = Math.floor(n);
+        }
+      }
       await createBookingTemplate(body, apiBase);
       toast({
         title: "Template saved",
@@ -218,7 +250,7 @@ export function BookingTemplateControls({
           onClick={openSave}
         >
           {saving ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <SkyMoveLogoMark variant="micro" />
           ) : (
             <BookmarkPlus className="h-4 w-4 mr-1.5" />
           )}
@@ -234,8 +266,13 @@ export function BookingTemplateControls({
           <DialogHeader>
             <DialogTitle>Save booking template</DialogTitle>
             <DialogDescription>
-              Saves pickup, drop-off, and vehicle type only so you can reload this route quickly. Dates
-              and passenger details are not stored.
+              {serviceType === "rent-a-car"
+                ? "Saves pickup, optional return location, vehicle type, and optional notes. Return can match pickup or stay empty. Dates and times are not stored."
+                : serviceType === "airport"
+                  ? "Saves route, vehicle type, and optional passenger name, phone, and notes. Dates and times are not stored."
+                  : serviceType === "city-to-city"
+                    ? "Saves cities, vehicle type, optional passenger count, and notes. Dates and times are not stored."
+                    : "Saves pickup, drop-off, and vehicle type so you can reload this route quickly. Dates are not stored."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -258,7 +295,7 @@ export function BookingTemplateControls({
               onClick={() => void handleSave()}
               disabled={saving}
             >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+              {saving ? <SkyMoveLogoMark variant="micro" /> : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

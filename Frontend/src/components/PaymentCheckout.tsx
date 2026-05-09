@@ -258,7 +258,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2 } from 'lucide-react';
+import { SkyMoveLogoMark } from '@/components/SkyMoveLogoLoader';
 import { useToast } from '@/hooks/use-toast';
 
 interface PaymentCheckoutProps {
@@ -496,7 +496,7 @@ export const PaymentCheckout: React.FC<PaymentCheckoutProps> = ({
           >
             {loading ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <SkyMoveLogoMark variant="micro" className="mr-2" />
                 Processing Payment...
               </>
             ) : (

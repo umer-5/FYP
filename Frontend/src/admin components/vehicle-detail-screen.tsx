@@ -18,8 +18,8 @@ import {
   Route,
   Banknote,
   List,
-  Loader2,
 } from "lucide-react"
+import { SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { useMobile } from "../hooks/use-mobile"
@@ -271,7 +271,7 @@ export default function VehicleDetailScreen() {
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base font-semibold md:text-lg">Ride history</CardTitle>
                   {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                    <SkyMoveLogoMark variant="micro" className="scale-90" />
                   ) : (
                     <span className="text-sm text-gray-500">{rides.length} record{rides.length === 1 ? "" : "s"}</span>
                   )}
@@ -292,8 +292,10 @@ export default function VehicleDetailScreen() {
                       {loading ? (
                         <tr>
                           <td colSpan={4} className="px-4 py-12 text-center text-gray-500">
-                            <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-orange-500" />
-                            Loading rides…
+                            <div className="flex flex-col items-center gap-2">
+                              <SkyMoveLogoMark variant="minimal" />
+                              <span>Loading rides…</span>
+                            </div>
                           </td>
                         </tr>
                       ) : rides.length === 0 ? (
@@ -425,7 +427,7 @@ export default function VehicleDetailScreen() {
               <p className="py-4 text-center text-gray-500">Load a vehicle first.</p>
             ) : driversLoading ? (
               <div className="flex items-center justify-center gap-2 py-8 text-gray-500">
-                <Loader2 className="h-5 w-5 animate-spin" />
+                <SkyMoveLogoMark variant="micro" />
                 Loading drivers…
               </div>
             ) : approvedDrivers.length === 0 ? (

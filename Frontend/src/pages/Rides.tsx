@@ -37,6 +37,7 @@ import {
   appPageBackground,
   appPageBody,
 } from "@/lib/app-shell";
+import { SkyMoveLogoLoader } from "@/components/SkyMoveLogoLoader";
 
 const serviceIcons = {
   airport: Plane,
@@ -548,7 +549,7 @@ export default function Rides() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-12 w-12 animate-spin rounded-full border-2 border-gray-200 border-t-[#f97015]" />
+          <SkyMoveLogoLoader variant="full" message="Loading your rides…" />
         </div>
       ) : rides.length === 0 ? (
         <Card className={appCardSurface}>

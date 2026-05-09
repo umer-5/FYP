@@ -5,7 +5,8 @@
 import { useState, useEffect } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import axios from "axios"
-import { Loader2, CheckCircle, AlertCircle } from "lucide-react"
+import { CheckCircle, AlertCircle } from "lucide-react"
+import { SkyMoveLogoLoader } from "@/components/SkyMoveLogoLoader"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 
@@ -116,7 +117,7 @@ const PaymentSuccess = () => {
       <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center">
         <Card className="max-w-md w-full">
           <CardContent className="p-8 text-center">
-            <Loader2 className="h-16 w-16 animate-spin text-[#f97015] mx-auto mb-4" />
+            <SkyMoveLogoLoader variant="full" className="mb-2" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">
               Confirming Payment
             </h2>

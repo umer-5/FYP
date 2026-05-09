@@ -4,6 +4,7 @@ import {
   getDriverDocuments,
   updateDriverDocument,
   deleteDriverDocument,
+  reviewDriverProfilePicture,
   getPendingDriverApplications,
   approveDriverApplication,
   rejectDriverApplication
@@ -92,11 +93,19 @@ router.get("/stripe/status", authenticate, authorizeAdmin, markStripeAccountLink
 // router.post("/stripe/connect", connectStripeAccount);
 // router.get("/stripe/status", markStripeAccountLinked);
 
+// Static paths must be registered before `/:driverId/...` so names like "applications" are not captured as ids.
+router.get('/applications/pending', authenticate, authorizeAdmin, getPendingDriverApplications);
+
 // Admin can view a driver's documents
 router.get('/:driverId/documents', authenticate, authorizeAdmin, getDriverDocuments);
 
-// Get all pending driver applications
-router.get('/applications/pending', authenticate, authorizeAdmin, getPendingDriverApplications);
+// Admin: approve / reject profile photo (before `/:driverId/document/:docId` so paths stay unambiguous)
+router.put(
+  '/:driverId/profile-picture/review',
+  authenticate,
+  authorizeAdmin,
+  reviewDriverProfilePicture
+);
 
 // Approve driver application
 router.post('/applications/:driverId/approve', authenticate, authorizeAdmin, approveDriverApplication);

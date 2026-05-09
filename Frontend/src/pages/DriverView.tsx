@@ -38,12 +38,13 @@ import {
   Wifi,
   WifiOff,
   LogOut,
+  User,
 } from "lucide-react"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useMobile } from "../hooks/use-mobile"
 import io, { Socket } from "socket.io-client"
-import { Loader2 } from "lucide-react"
+import { SkyMoveLogoLoader, SkyMoveLogoMark } from "@/components/SkyMoveLogoLoader"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import {
@@ -53,8 +54,39 @@ import {
   appSidebarBase,
 } from "@/lib/app-shell"
 import { logoutUser } from "@/lib/authSession"
+import {
+  getDriverProfilePictureUrlFromPicture,
+  getDriverPictureRejectionReason,
+} from "@/lib/driverPictureCompliance"
 
 const API_BASE = 'http://localhost:5000'
+
+const REQUIRED_DRIVER_DOC_TYPES = ["license", "insurance", "id_card"] as const
+
+/** Full ride/dashboard access only when all three exist, are approved, and not rejected. */
+function areAllRequiredDriverDocsApproved(documents: unknown): boolean {
+  if (!Array.isArray(documents)) return false
+  return REQUIRED_DRIVER_DOC_TYPES.every((type) => {
+    const d = documents.find((x: any) => x?.type === type)
+    if (!d || !d.url) return false
+    if (d.rejectionReason != null && String(d.rejectionReason).trim() !== "") return false
+    return d.isApproved === true
+  })
+}
+
+/** Matches backend `syncDriverComplianceFromDocumentsAndProfile`: if a photo exists, it must not be rejected and not left at isApproved === false. */
+function isDriverProfilePhotoCompliantForRides(picture: unknown): boolean {
+  const picUrl = getDriverProfilePictureUrlFromPicture(picture)
+  if (!picUrl) return true
+  if (getDriverPictureRejectionReason(picture)) return false
+  const pic = typeof picture === "object" && picture !== null ? (picture as Record<string, unknown>) : null
+  if (pic && pic.isApproved === false) return false
+  return true
+}
+
+function areDriverComplianceDocsAndProfileApproved(documents: unknown, picture: unknown): boolean {
+  return areAllRequiredDriverDocsApproved(documents) && isDriverProfilePhotoCompliantForRides(picture)
+}
 
 // Helper function to check if ride status requires location tracking
 const shouldTrackLocation = (status: string) => {
@@ -151,7 +183,7 @@ const IssuesList = ({ toast, getAuthHeaders }: IssuesListProps) => {
       <Card className="rounded-none shadow-none">
         <CardContent className="p-6">
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+            <SkyMoveLogoLoader variant="compact" showWordmark={false} />
           </div>
         </CardContent>
       </Card>
@@ -516,7 +548,7 @@ const DriverIssueForm = ({ toast, getAuthHeaders }: DriverIssueFormProps) => {
               <Label>Select Ride *</Label>
               {loadingData ? (
                 <div className="text-center py-4">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+                  <SkyMoveLogoMark variant="minimal" className="mx-auto" />
                 </div>
               ) : (
                 <select
@@ -544,7 +576,7 @@ const DriverIssueForm = ({ toast, getAuthHeaders }: DriverIssueFormProps) => {
               <Label>Select Vehicle *</Label>
               {loadingData ? (
                 <div className="text-center py-4">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+                  <SkyMoveLogoMark variant="minimal" className="mx-auto" />
                 </div>
               ) : (
                 <select
@@ -570,7 +602,7 @@ const DriverIssueForm = ({ toast, getAuthHeaders }: DriverIssueFormProps) => {
               <Label>Select Vehicle *</Label>
               {loadingData ? (
                 <div className="text-center py-4">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto" />
+                  <SkyMoveLogoMark variant="minimal" className="mx-auto" />
                 </div>
               ) : !vehicle ? (
                 <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md">
@@ -650,14 +682,25 @@ const DriverIssueForm = ({ toast, getAuthHeaders }: DriverIssueFormProps) => {
 export default function DriverView() {
   const { toast } = useToast()
   const location = useLocation()
-  const { complianceStatus, rejectionReason, activeSidebarTab: initialSidebarTab, disableTabsUntilPayment } = location.state || { complianceStatus: 'approved', rejectionReason: null, activeSidebarTab: undefined, disableTabsUntilPayment: false }
-  const isRejected = complianceStatus === 'rejected'
-  
-  const [activeTab, setActiveTab] = useState(isRejected ? "Documents" : "Current Ride")
-  const [activeSidebarTab, setActiveSidebarTab] = useState(initialSidebarTab || (isRejected ? "Documents" : "Home"))
+  const navState = (location.state || {}) as {
+    complianceStatus?: string
+    rejectionReason?: string | null
+    activeSidebarTab?: string
+    disableTabsUntilPayment?: boolean
+    bankAccount?: unknown
+  }
+  const complianceStatusNav = navState.complianceStatus
+  const rejectionReasonNav = (navState.rejectionReason ?? null) as string | null
+  const initialSidebarTab = navState.activeSidebarTab
+  const isRejectedFromNav = complianceStatusNav === "rejected"
+
+  const [activeTab, setActiveTab] = useState(isRejectedFromNav ? "Documents" : "Current Ride")
+  const [activeSidebarTab, setActiveSidebarTab] = useState(
+    initialSidebarTab || (isRejectedFromNav ? "Documents" : "Home")
+  )
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [showDocumentModal, setShowDocumentModal] = useState(false)
-  const [paymentSetupPending, setPaymentSetupPending] = useState(Boolean(disableTabsUntilPayment))
+  const [paymentSetupPending, setPaymentSetupPending] = useState(Boolean(navState.disableTabsUntilPayment))
   
   // Ride data from backend
   const [currentRide, setCurrentRide] = useState(null)
@@ -687,7 +730,7 @@ export default function DriverView() {
   const lastLocationRef = useRef<{ lat: number, lng: number } | null>(null)
   
   // payment form state
-  const [bankAccount, setBankAccount] = useState(location.state?.bankAccount || null)
+  const [bankAccount, setBankAccount] = useState((navState.bankAccount as any) || null)
   const [accountHolderName, setAccountHolderName] = useState(bankAccount?.accountHolderName || "")
   const [bankName, setBankName] = useState(bankAccount?.bankName || "")
   const [accountNumber, setAccountNumber] = useState(bankAccount?.accountNumber || "")
@@ -699,7 +742,23 @@ export default function DriverView() {
   const isMobile = useMobile()
   const navigate = useNavigate()
   const [driverDocumentsState, setDriverDocumentsState] = useState<any[] | null>(null)
-  const [loadingDocuments, setLoadingDocuments] = useState(false)
+  const [loadingDocuments, setLoadingDocuments] = useState(true)
+
+  const allDocsApproved = useMemo(
+    () =>
+      areDriverComplianceDocsAndProfileApproved(
+        driverProfile?.documents,
+        driverProfile?.picture
+      ),
+    [driverProfile]
+  )
+  /** Documents missing, under review, or rejected — ride features locked; Documents + Settings (view profile) stay available. */
+  const docGateLocked = !loadingDocuments && (!driverProfile || !allDocsApproved)
+  const rideUiLocked = loadingDocuments || docGateLocked || paymentSetupPending
+  const isRejected =
+    driverProfile?.complianceStatus === "rejected" || isRejectedFromNav
+  const applicationRejectionReason =
+    (driverProfile?.rejectionReason as string | undefined) || rejectionReasonNav || ""
 
   const getAuthHeaders = () => {
     const token = localStorage.getItem('token')
@@ -922,7 +981,7 @@ export default function DriverView() {
 
   // Fetch current ride
   const fetchCurrentRide = async () => {
-    if (isRejected || paymentSetupPending) return
+    if (rideUiLocked) return
     
     setLoadingCurrent(true)
     try {
@@ -946,7 +1005,7 @@ export default function DriverView() {
 
   // Fetch ride history
   const fetchRideHistory = async () => {
-    if (isRejected || paymentSetupPending) return
+    if (rideUiLocked) return
     
     setLoadingHistory(true)
     try {
@@ -969,7 +1028,7 @@ export default function DriverView() {
 
   // Fetch future rides
   const fetchFutureRides = async () => {
-    if (isRejected || paymentSetupPending) return
+    if (rideUiLocked) return
     
     setLoadingFuture(true)
     try {
@@ -991,7 +1050,7 @@ export default function DriverView() {
 
   // Fetch driver statistics
   const fetchDriverStats = async (period = 'today') => {
-    if (isRejected || paymentSetupPending) return
+    if (rideUiLocked) return
     
     setLoadingStats(true)
     try {
@@ -1137,13 +1196,24 @@ export default function DriverView() {
       }
     }
     fetchProfile()
+  }, [])
 
-    // Fetch ride data
+  useEffect(() => {
+    if (rideUiLocked) return
     fetchCurrentRide()
     fetchRideHistory()
     fetchFutureRides()
-    fetchDriverStats('today')
-  }, [])
+    fetchDriverStats("today")
+    // rideUiLocked gates access; fetch helpers intentionally omitted from deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rideUiLocked])
+
+  useEffect(() => {
+    if (!docGateLocked || paymentSetupPending) return
+    const blocked = new Set(["Home", "History", "Reports", "Chat", "Issues", "Payments"])
+    setActiveSidebarTab((tab) => (blocked.has(tab) ? "Documents" : tab))
+    setActiveTab("Documents")
+  }, [docGateLocked, paymentSetupPending])
 
   /**
    * 🔌 Auto-initialize socket when component mounts
@@ -1233,6 +1303,72 @@ export default function DriverView() {
 
   const docsToShow = driverDocumentsState || driverDocuments
 
+  const rejectedProfileReason = getDriverPictureRejectionReason(driverProfile?.picture)
+  const rejectedProfilePreviewUrl = rejectedProfileReason
+    ? getDriverProfilePictureUrlFromPicture(driverProfile?.picture)
+    : null
+
+  const profilePictureRejectedCard =
+    rejectedProfileReason && rejectedProfilePreviewUrl ? (
+      <Card className="rounded-none shadow-none border-red-200 md:col-span-2">
+        <CardContent className="p-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <div className="flex shrink-0 justify-center sm:w-28">
+              <div className="relative h-28 w-28 overflow-hidden rounded-lg border border-red-200 bg-gray-50">
+                <img
+                  src={rejectedProfilePreviewUrl}
+                  alt="Rejected profile"
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src = "/placeholder.svg"
+                  }}
+                />
+              </div>
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <User className="h-5 w-5 text-gray-500" />
+                  <div>
+                    <h3 className="font-medium text-gray-900">Profile picture</h3>
+                    <p className="text-sm text-gray-500">Rejected — upload a new photo</p>
+                  </div>
+                </div>
+                <Badge className="bg-red-100 text-red-800">
+                  <div className="flex items-center gap-1">
+                    <XCircle className="h-4 w-4" />
+                    <span>Rejected</span>
+                  </div>
+                </Badge>
+              </div>
+              <div className="rounded border border-red-200 bg-red-50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-red-800">Reason</p>
+                <p className="mt-1 text-sm text-red-900">{rejectedProfileReason}</p>
+              </div>
+              <p className="text-sm text-gray-700">
+                Open the upload page to replace your profile photo. It will be sent for admin review again.
+              </p>
+              <Button
+                size="sm"
+                className="w-full bg-orange-600 hover:bg-orange-700 text-white sm:w-auto"
+                onClick={() =>
+                  navigate("/driver-dashboard", {
+                    state: {
+                      reuploadProfilePicture: true,
+                      profilePictureRejectionReason: rejectedProfileReason,
+                    },
+                  })
+                }
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Re-upload profile picture
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    ) : null
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case "success":
@@ -1283,8 +1419,7 @@ export default function DriverView() {
             
             {loadingHistory ? (
               <div className="text-center py-8">
-                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-gray-400" />
-                <p className="text-gray-500 mt-2">Loading ride history...</p>
+                <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading ride history…" />
               </div>
             ) : rideHistory.length === 0 ? (
               <Card className="rounded-none shadow-none">
@@ -1385,8 +1520,7 @@ export default function DriverView() {
               <Card className="rounded-none shadow-none">
                 <CardContent className="p-6">
                   <div className="text-center py-8">
-                    <RefreshCw className="w-8 h-8 animate-spin mx-auto text-gray-400" />
-                    <p className="text-gray-500 mt-2">Loading current ride...</p>
+                    <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading current ride…" />
                   </div>
                 </CardContent>
               </Card>
@@ -1651,8 +1785,7 @@ export default function DriverView() {
             
             {loadingFuture ? (
               <div className="text-center py-8">
-                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-gray-400" />
-                <p className="text-gray-500 mt-2">Loading future rides...</p>
+                <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading future rides…" />
               </div>
             ) : futureRides.length === 0 ? (
               <Card className="rounded-none shadow-none">
@@ -1712,6 +1845,7 @@ export default function DriverView() {
               <h2 className="text-xl font-semibold text-gray-900">Driver Documents</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {profilePictureRejectedCard}
               {docsToShow.map((doc) => (
                 <Card key={doc.id} className="rounded-none shadow-none">
                   <CardContent className="p-4">
@@ -1933,13 +2067,13 @@ export default function DriverView() {
         <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-6 pt-2">
           <button
             onClick={() => {
-              if (!isRejected && !paymentSetupPending) {
+              if (!rideUiLocked) {
                 setActiveSidebarTab("Home")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected || paymentSetupPending}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Home" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={rideUiLocked}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Home" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <Home className="w-5 h-5" />
             <span className={activeSidebarTab === "Home" ? "font-medium" : ""}>Dashboard</span>
@@ -1947,13 +2081,13 @@ export default function DriverView() {
           
           <button
             onClick={() => {
-              if (!isRejected && !paymentSetupPending) {
+              if (!rideUiLocked) {
                 setActiveSidebarTab("History")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected || paymentSetupPending}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "History" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={rideUiLocked}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "History" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <History className="w-5 h-5" />
             <span className={activeSidebarTab === "History" ? "font-medium" : ""}>Ride History</span>
@@ -1961,13 +2095,13 @@ export default function DriverView() {
           
           <button
             onClick={() => {
-              if (!isRejected && !paymentSetupPending) {
+              if (!rideUiLocked) {
                 setActiveSidebarTab("Reports")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected || paymentSetupPending}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Reports" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={rideUiLocked}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Reports" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <BarChart3 className="w-5 h-5" />
             <span className={activeSidebarTab === "Reports" ? "font-medium" : ""}>Reports</span>
@@ -1975,13 +2109,13 @@ export default function DriverView() {
           
           <button
             onClick={() => {
-              if (!isRejected && !paymentSetupPending) {
+              if (!rideUiLocked) {
                 setActiveSidebarTab("Chat")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected || paymentSetupPending}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Chat" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={rideUiLocked}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Chat" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <MessageCircle className="w-5 h-5" />
             <span className={activeSidebarTab === "Chat" ? "font-medium" : ""}>Chat</span>
@@ -1989,13 +2123,13 @@ export default function DriverView() {
           
           <button
             onClick={() => {
-              if (!isRejected) {
+              if (!docGateLocked) {
                 setActiveSidebarTab("Payments")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Payments" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={docGateLocked}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${docGateLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Payments" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <CreditCard className="w-5 h-5" />
             <span className={activeSidebarTab === "Payments" ? "font-medium" : ""}>Payments</span>
@@ -2003,26 +2137,26 @@ export default function DriverView() {
           
           {/* <button
             onClick={() => {
-              if (!isRejected && !paymentSetupPending) {
+              if (!rideUiLocked) {
                 setActiveSidebarTab("Notifications")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected || paymentSetupPending}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Notifications" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={rideUiLocked}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Notifications" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <Bell className="w-5 h-5" />
             <span className={activeSidebarTab === "Notifications" ? "font-medium" : ""}>Notifications</span>
           </button> */}
           <button
           onClick={() => {
-            if (!isRejected && !paymentSetupPending) {
+            if (!rideUiLocked) {
               setActiveSidebarTab("Issues")
               if (isMobile) setSidebarOpen(false)
             }
           }}
-          disabled={isRejected || paymentSetupPending}
-          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Issues" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+          disabled={rideUiLocked}
+          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Issues" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
         >
           <AlertTriangle className="w-5 h-5" />
           <span className={activeSidebarTab === "Issues" ? "font-medium" : ""}>Issues</span>
@@ -2041,13 +2175,13 @@ export default function DriverView() {
           
           <button
             onClick={() => {
-              if (!isRejected && !paymentSetupPending) {
+              if (!paymentSetupPending) {
                 setActiveSidebarTab("Settings")
                 if (isMobile) setSidebarOpen(false)
               }
             }}
-            disabled={isRejected || paymentSetupPending}
-            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Settings" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
+            disabled={paymentSetupPending}
+            className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${paymentSetupPending ? 'opacity-50 cursor-not-allowed' : ''} ${activeSidebarTab === "Settings" ? "font-medium text-orange-600 bg-orange-50 ring-1 ring-orange-200/50 shadow-sm" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"}`}
           >
             <Settings className="w-5 h-5" />
             <span className={activeSidebarTab === "Settings" ? "font-medium" : ""}>Settings</span>
@@ -2163,23 +2297,23 @@ export default function DriverView() {
           <>
             <div className="flex gap-4 md:gap-8 mb-6 md:mb-8 border-b border-gray-200 overflow-x-auto">
               <button
-                onClick={() => !isRejected && !paymentSetupPending && setActiveTab("Current Ride")}
-                disabled={isRejected || paymentSetupPending}
-                className={`pb-3 font-medium whitespace-nowrap transition-opacity ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeTab === "Current Ride" ? "text-orange-600 border-b-2 border-orange-600" : "text-gray-500 hover:text-gray-700"}`}
+                onClick={() => !rideUiLocked && setActiveTab("Current Ride")}
+                disabled={rideUiLocked}
+                className={`pb-3 font-medium whitespace-nowrap transition-opacity ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeTab === "Current Ride" ? "text-orange-600 border-b-2 border-orange-600" : "text-gray-500 hover:text-gray-700"}`}
               >
                 Current Ride
               </button>
               <button
-                onClick={() => !isRejected && !paymentSetupPending && setActiveTab("Ride History")}
-                disabled={isRejected || paymentSetupPending}
-                className={`pb-3 font-medium whitespace-nowrap transition-opacity ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeTab === "Ride History" ? "text-orange-600 border-b-2 border-orange-600" : "text-gray-500 hover:text-gray-700"}`}
+                onClick={() => !rideUiLocked && setActiveTab("Ride History")}
+                disabled={rideUiLocked}
+                className={`pb-3 font-medium whitespace-nowrap transition-opacity ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeTab === "Ride History" ? "text-orange-600 border-b-2 border-orange-600" : "text-gray-500 hover:text-gray-700"}`}
               >
                 Ride History
               </button>
               <button
-                onClick={() => !isRejected && !paymentSetupPending && setActiveTab("Future Rides")}
-                disabled={isRejected || paymentSetupPending}
-                className={`pb-3 font-medium whitespace-nowrap transition-opacity ${isRejected ? 'opacity-50 cursor-not-allowed' : ''} ${activeTab === "Future Rides" ? "text-orange-600 border-b-2 border-orange-600" : "text-gray-500 hover:text-gray-700"}`}
+                onClick={() => !rideUiLocked && setActiveTab("Future Rides")}
+                disabled={rideUiLocked}
+                className={`pb-3 font-medium whitespace-nowrap transition-opacity ${rideUiLocked ? 'opacity-50 cursor-not-allowed' : ''} ${activeTab === "Future Rides" ? "text-orange-600 border-b-2 border-orange-600" : "text-gray-500 hover:text-gray-700"}`}
               >
                 Future Rides
               </button>
@@ -2192,27 +2326,52 @@ export default function DriverView() {
               </button>
             </div>
             
-            {isRejected ? (
+            {docGateLocked && !paymentSetupPending ? (
               <div className="space-y-4">
-                <Card className="rounded-none shadow-none border-red-200 bg-red-50">
-                  <CardContent className="p-6">
-                    <div className="flex items-start gap-4">
-                      <AlertTriangle className="w-6 h-6 text-red-600 mt-1 flex-shrink-0" />
-                      <div className="flex-1">
-                        <h3 className="text-lg font-semibold text-red-900 mb-2">Application Rejected</h3>
-                        <p className="text-red-800 mb-4">
-                          Your driver application has been rejected. Please review the reason below and resubmit your documents.
-                        </p>
-                        {rejectionReason && (
-                          <div className="bg-white p-4 rounded border border-red-200">
-                            <p className="text-sm font-medium text-gray-700 mb-1">Rejection Reason:</p>
-                            <p className="text-gray-900">{rejectionReason}</p>
-                          </div>
-                        )}
+                {isRejected ? (
+                  <Card className="rounded-none shadow-none border-red-200 bg-red-50">
+                    <CardContent className="p-6">
+                      <div className="flex items-start gap-4">
+                        <AlertTriangle className="w-6 h-6 text-red-600 mt-1 flex-shrink-0" />
+                        <div className="flex-1">
+                          <h3 className="text-lg font-semibold text-red-900 mb-2">Application Rejected</h3>
+                          <p className="text-red-800 mb-4">
+                            Your driver application has been rejected. Please review the reason below and resubmit your documents.
+                          </p>
+                          {applicationRejectionReason ? (
+                            <div className="bg-white p-4 rounded border border-red-200">
+                              <p className="text-sm font-medium text-gray-700 mb-1">Rejection Reason:</p>
+                              <p className="text-gray-900">{applicationRejectionReason}</p>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card className="rounded-none shadow-none border-amber-200 bg-amber-50">
+                    <CardContent className="p-6">
+                      <div className="flex items-start gap-4">
+                        <AlertTriangle className="w-6 h-6 text-amber-600 mt-1 flex-shrink-0" />
+                        <div className="flex-1">
+                          <h3 className="text-lg font-semibold text-amber-900 mb-2">Documents Required</h3>
+                          <p className="text-amber-900 text-sm">
+                            Complete document verification before you can use the driver dashboard. Open{" "}
+                            <span className="font-medium">Documents</span> to upload or replace files, or wait until all
+                            documents are approved.
+                            {rejectedProfileReason ? (
+                              <span className="mt-2 block font-medium text-amber-950">
+                                Your profile photo was rejected — open{" "}
+                                <span className="font-semibold">Documents</span> to see the reason and upload a new
+                                picture.
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
                 {renderTabContent()}
               </div>
             ) : (
@@ -2243,8 +2402,7 @@ export default function DriverView() {
             
             {loadingHistory ? (
               <div className="text-center py-8">
-                <RefreshCw className="w-8 h-8 animate-spin mx-auto text-gray-400" />
-                <p className="text-gray-500 mt-2">Loading ride history...</p>
+                <SkyMoveLogoLoader variant="compact" showWordmark={false} message="Loading ride history…" />
               </div>
             ) : rideHistory.length === 0 ? (
               <Card className="rounded-none shadow-none">
@@ -2586,6 +2744,7 @@ export default function DriverView() {
               <h2 className="text-xl font-semibold text-gray-900">Driver Documents</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {profilePictureRejectedCard}
               {docsToShow && docsToShow.length > 0 ? docsToShow.map((doc) => (
                 <Card key={doc.id} className="rounded-none shadow-none">
                   <CardContent className="p-4">
@@ -2673,6 +2832,14 @@ interface SettingsTabProps {
   toast: any
   driverProfile: any
   setDriverProfile: any
+}
+
+function getDriverProfilePictureUrl(profile: any): string | null {
+  const p = profile?.picture
+  if (!p) return null
+  if (typeof p === "string") return p
+  if (typeof p === "object" && p.url) return String(p.url)
+  return null
 }
 
 function SettingsTab({ toast, driverProfile, setDriverProfile }: SettingsTabProps) {
@@ -2834,6 +3001,8 @@ function SettingsTab({ toast, driverProfile, setDriverProfile }: SettingsTabProp
     }
   }
 
+  const profilePhotoUrl = getDriverProfilePictureUrl(driverProfile)
+
   const handleUpdateEmail = async () => {
     if (!newEmail) {
       toast({
@@ -2887,6 +3056,19 @@ function SettingsTab({ toast, driverProfile, setDriverProfile }: SettingsTabProp
           <CardTitle className="text-lg">Profile Information</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Profile photo</label>
+            <p className="text-xs text-gray-500 mb-3">View only. To change it, contact support or use the driver onboarding flow when allowed.</p>
+            <div className="flex justify-center sm:justify-start">
+              <Avatar className="h-28 w-28 border border-gray-200">
+                {profilePhotoUrl ? (
+                  <AvatarImage src={profilePhotoUrl} alt="Profile" className="object-cover" />
+                ) : (
+                  <AvatarFallback className="bg-muted text-muted-foreground text-lg">No photo</AvatarFallback>
+                )}
+              </Avatar>
+            </div>
+          </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
             <input

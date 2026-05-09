@@ -12,8 +12,8 @@ import {
   XCircle,
   Eye,
   RefreshCw,
-  Loader2,
 } from "lucide-react";
+import { SkyMoveLogoLoader } from "@/components/SkyMoveLogoLoader";
 
 const API_BASE = "http://localhost:5000";
 
@@ -99,7 +99,7 @@ export const IssuesList = ({ toast, getAuthHeaders }: IssuesListProps) => {
       <Card className="rounded-none shadow-none">
         <CardContent className="p-6">
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+            <SkyMoveLogoLoader variant="compact" showWordmark={false} />
           </div>
         </CardContent>
       </Card>
